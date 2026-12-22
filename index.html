@@ -1,0 +1,309 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Playlist ♡</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:linear-gradient(145deg,#d9f1ff,#edf6ff,#c6e4ff);
+ color:#244b70;
+ min-height:100vh;
+ padding:22px 14px 40px;
+}
+.container{max-width:600px;margin:auto}
+header{text-align:center;padding:20px}
+header h1{font-size:32px;letter-spacing:2px;margin:5px}
+header p{color:#7298b9;font-size:12px}
+.card{
+ background:#ffffffc9;
+ border:1px solid #fff;
+ border-radius:24px;
+ padding:20px;
+ margin-bottom:17px;
+ box-shadow:0 8px 25px #83b9df30;
+}
+.cover{
+ height:190px;border-radius:18px;
+ background:linear-gradient(135deg,#9bd5fa,#d9eaff);
+ display:flex;align-items:center;
+ justify-content:center;
+ font-size:65px;
+}
+.now{text-align:center;margin-top:17px}
+.now h2{font-size:20px;margin:8px}
+.now p{font-size:12px;color:#89a9c3}
+input[type=range]{width:100%;accent-color:#559ed5}
+.time{display:flex;justify-content:space-between;font-size:11px}
+.controls{
+ display:flex;justify-content:center;
+ align-items:center;gap:22px;margin:17px 0;
+}
+button{
+ border:none;cursor:pointer;
+ color:#397db0;background:#e5f3ff;
+ border-radius:15px;padding:12px 16px;
+ font-size:15px;
+}
+button:active{transform:scale(.96)}
+.play{
+ background:linear-gradient(135deg,#75baf0,#a8d8ff);
+ color:white;font-size:24px;
+ width:58px;height:58px;border-radius:50%;
+}
+.active{background:#74b9ed;color:white}
+.add{
+ display:block;width:100%;padding:15px;
+ border:2px dashed #91c5ed;
+ background:#eff8ff;border-radius:15px;
+ text-align:center;color:#478bbd;
+}
+input[type=file]{display:none}
+.track{
+ display:flex;align-items:center;
+ gap:10px;padding:12px 5px;
+ border-bottom:1px solid #e3f0fa;
+}
+.track:last-child{border:0}
+.track .number{width:23px;color:#9ab5ce}
+.track .info{flex:1;min-width:0}
+.track strong{display:block;font-size:13px;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track small{font-size:11px;color:#91a9bd}
+.track button{padding:8px;font-size:12px}
+.section-title{font-size:16px;margin:0 0 15px}
+.empty{text-align:center;color:#91a9bd;padding:20px;font-size:13px}
+footer{text-align:center;font-size:11px;color:#91acc4}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+ <h1>♡ My Playlist</h1>
+ <p>YOUR MUSIC, YOUR WORLD.</p>
+</header>
+
+<div class="card">
+ <div class="cover">🎧</div>
+ <div class="now">
+  <p>NOW PLAYING</p>
+  <h2 id="song">曲を選んでね ♡</h2>
+  <p id="artist">My favorite music</p>
+ </div>
+
+ <audio id="audio"></audio>
+
+ <input type="range" id="progress"
+ value="0" min="0" max="100">
+ <div class="time">
+  <span id="current">0:00</span>
+  <span id="duration">0:00</span>
+ </div>
+
+ <div class="controls">
+  <button id="shuffle" onclick="toggleShuffle()">🔀</button>
+  <button onclick="previous()">⏮</button>
+  <button class="play" onclick="togglePlay()" id="play">▶</button>
+  <button onclick="next()">⏭</button>
+  <button id="repeat" onclick="toggleRepeat()">🔁</button>
+ </div>
+ <p style="font-size:12px">🔊 音量</p>
+ <input type="range" id="volume" min="0" max="1"
+ step="0.01" value="0.8">
+</div>
+
+<div class="card">
+ <h3 class="section-title">＋ ADD MUSIC</h3>
+ <label class="add" for="files">
+  ☁ 音楽ファイルを選択する
+ </label>
+ <input type="file" id="files"
+ accept="audio/*" multiple>
+ <p style="font-size:11px;color:#91a9bd">
+  MP3・M4A・WAVなどに対応
+ </p>
+</div>
+
+<div class="card">
+ <h3 class="section-title">
+  ♡ MY SONGS
+  <span id="count" style="float:right;font-size:12px">0 songs</span>
+ </h3>
+ <div id="list">
+  <div class="empty">好きな音楽を追加してね ♡</div>
+ </div>
+</div>
+
+<footer>Made with ♡ My Playlist</footer>
+</div>
+
+<script>
+const audio=document.getElementById("audio");
+const files=document.getElementById("files");
+const list=document.getElementById("list");
+const progress=document.getElementById("progress");
+
+let songs=[];
+let index=-1;
+let shuffle=false;
+let repeat=false;
+
+function format(t){
+ if(!isFinite(t))return "0:00";
+ return Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0");
+}
+
+files.addEventListener("change",e=>{
+ [...e.target.files].forEach(file=>{
+  if(!file.type.startsWith("audio/"))return;
+  songs.push({
+   name:file.name.replace(/\.[^/.]+$/,""),
+   url:URL.createObjectURL(file)
+  });
+ });
+ render();
+ e.target.value="";
+});
+
+function render(){
+ list.innerHTML="";
+ document.getElementById("count").textContent=songs.length+" songs";
+
+ if(!songs.length){
+  list.innerHTML='<div class="empty">好きな音楽を追加してね ♡</div>';
+  return;
+ }
+
+ songs.forEach((s,i)=>{
+  const div=document.createElement("div");
+  div.className="track";
+
+  const num=document.createElement("span");
+  num.className="number";
+  num.textContent=i+1;
+
+  const info=document.createElement("div");
+  info.className="info";
+
+  const name=document.createElement("strong");
+  name.textContent=s.name;
+
+  const sub=document.createElement("small");
+  sub.textContent=index===i?"♪ PLAYING":"My music";
+
+  info.append(name,sub);
+
+  const play=document.createElement("button");
+  play.textContent=index===i&& !audio.paused?"Ⅱ":"▶";
+  play.onclick=()=>playSong(i);
+
+  const del=document.createElement("button");
+  del.textContent="✕";
+  del.onclick=()=>removeSong(i);
+
+  div.append(num,info,play,del);
+  list.append(div);
+ });
+}
+
+function playSong(i){
+ if(i<0||i>=songs.length)return;
+ index=i;
+ audio.src=songs[i].url;
+ audio.play();
+ document.getElementById("song").textContent=songs[i].name;
+ document.getElementById("artist").textContent="My Playlist ♡";
+ document.getElementById("play").textContent="Ⅱ";
+ render();
+}
+
+function togglePlay(){
+ if(index===-1){
+  if(songs.length)playSong(0);
+  return;
+ }
+ if(audio.paused){
+  audio.play();
+  document.getElementById("play").textContent="Ⅱ";
+ }else{
+  audio.pause();
+  document.getElementById("play").textContent="▶";
+ }
+ render();
+}
+
+function next(){
+ if(!songs.length)return;
+ let n=shuffle?Math.floor(Math.random()*songs.length):
+ index+1;
+ if(n>=songs.length)n=0;
+ playSong(n);
+}
+
+function previous(){
+ if(!songs.length)return;
+ if(audio.currentTime>3){
+  audio.currentTime=0;
+  return;
+ }
+ playSong(index<=0?songs.length-1:index-1);
+}
+
+function toggleShuffle(){
+ shuffle=!shuffle;
+ document.getElementById("shuffle").classList.toggle("active",shuffle);
+}
+
+function toggleRepeat(){
+ repeat=!repeat;
+ document.getElementById("repeat").classList.toggle("active",repeat);
+}
+
+audio.addEventListener("timeupdate",()=>{
+ progress.value=audio.duration?
+ audio.currentTime/audio.duration*100:0;
+ document.getElementById("current").textContent=format(audio.currentTime);
+ document.getElementById("duration").textContent=format(audio.duration);
+});
+
+progress.addEventListener("input",()=>{
+ if(audio.duration)audio.currentTime=progress.value/100*audio.duration;
+});
+
+document.getElementById("volume").addEventListener("input",e=>{
+ audio.volume=Number(e.target.value);
+});
+audio.volume=.8;
+
+audio.addEventListener("ended",()=>{
+ if(repeat){audio.currentTime=0;audio.play();}
+ else next();
+});
+
+audio.addEventListener("play",render);
+audio.addEventListener("pause",()=>{
+ document.getElementById("play").textContent="▶";
+ render();
+});
+
+function removeSong(i){
+ if(i===index){
+  audio.pause();
+  audio.removeAttribute("src");
+  index=-1;
+  document.getElementById("song").textContent="曲を選んでね ♡";
+  document.getElementById("artist").textContent="My favorite music";
+ }else if(i<index){
+  index--;
+ }
+ URL.revokeObjectURL(songs[i].url);
+ songs.splice(i,1);
+ render();
+}
+</script>
+</body>
+</html>
